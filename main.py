@@ -1,9 +1,10 @@
 import os
+import sys
 from dotenv import load_dotenv
 from openai import OpenAI
 import argparse
 from prompts import system_prompt
-from call_function import available_functions
+from call_function import available_functions, call_function
 import json
 
 
@@ -33,28 +34,48 @@ def main():
         {"role": "user", "content": args.user_prompt},
     ]
 
-    response = client.chat.completions.create(
-        model="openrouter/free",
-        messages=messages,
-        tools=available_functions,
-    )
+
+    for _ in range(20):
+
+        response = client.chat.completions.create(
+            model="openrouter/free",
+            messages=messages,
+            tools=available_functions,
+        )
 
 
-    if response.usage is None:
-        raise RuntimeError("response failed")
+        if response.usage is None:
+            raise RuntimeError("response failed")
 
 
-    if args.verbose:
-        print(f"User prompt: {args.user_prompt}")
-        print(f"""Prompt tokens: {response.usage.prompt_tokens}
-Response tokens: {response.usage.completion_tokens}""")
+        if args.verbose:
+            print(f"User prompt: {args.user_prompt}")
+            print(f"""Prompt tokens: {response.usage.prompt_tokens}
+    Response tokens: {response.usage.completion_tokens}""")
 
-    message = response.choices[0].message
-    print(message.content)
+        message = response.choices[0].message
+        messages.append(message)
+        
+        if not message.tool_calls:
+            print(message.content)
+            return
 
-    for tool_call in message.tool_calls:
-        function_args = json.loads(tool_call.function.arguments or "{}")
-        print(f"Calling function: {tool_call.function.name}({function_args})")
+        for tool_call in message.tool_calls:
+            function_args = json.loads(tool_call.function.arguments or "{}")
+            result=call_function(tool_call)
+            if result.get("content", "") == "":
+                raise Exception("tool call result empty")
+            if args.verbose:
+                print(f"-> {result['content']}")
+            messages.append(result)
+
+    if message.tool_calls:
+        print("Error: No final result after max iterations.")
+        sys.exit(1)
+            
+        
+
+        
 
 
 if __name__ == "__main__":

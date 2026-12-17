@@ -21,3 +21,21 @@ def get_file_content(working_directory: str, file_path: str) -> str:
         return f"Error: {e}"
 
     return content
+
+schema_get_file_content = {
+    "type": "function",
+    "function": {
+        "name": "get_file_content",
+        "description": "Gets content of file.",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "file_path": {
+                    "type": "string",
+                    "description": "Path of the file",
+                },
+            },
+            "required": ["file_path"]
+        },
+    },
+}
